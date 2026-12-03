@@ -97,7 +97,7 @@ async function route(req, res, url) {
   const seats = path.match(/^\/api\/events\/(\d+)\/seats$/);
   if (m === 'GET' && seats) return send(res, 200, await seatMap(Number(seats[1])));
 
-  if (m === 'POST' && path === '/api/holds') {
+  if (m === 'POST' && path === '/api/hold') {
     let request;
     try { request = parseHoldRequest(await readJson(req), config.maxSeats); } catch (err) { holdsTotal.inc({ result: 'rejected' }); throw err; }
     try {
