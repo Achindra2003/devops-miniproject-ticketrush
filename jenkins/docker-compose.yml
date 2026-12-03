@@ -1,4 +1,7 @@
 # Local Jenkins controller for TicketRush CD. Start with `npm run jenkins:up` (creates jenkins/.env first).
+# Explicit project name: without it, Compose names the project after the folder ("jenkins") and
+# would treat any other jenkins/docker-compose.yml on the machine (Lab 7's) as the same project.
+name: ticketrush
 services:
   jenkins:
     build: .
