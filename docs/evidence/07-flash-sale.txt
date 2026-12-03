@@ -1,0 +1,28 @@
+PS Mini Project> npm run flash-sale -- --users 60 --seconds 240
+Flash sale: 60 buyers for 240 s on "Arena Night: Indie Allstars" (500 seats left) at http://localhost:8281
+  225 s left · 3346 requests · 411 tickets sold · 0 failed
+  210 s left · 6211 requests · 411 tickets sold · 0 failed
+  195 s left · 8574 requests · 411 tickets sold · 0 failed
+  180 s left · 11445 requests · 411 tickets sold · 0 failed
+  165 s left · 14550 requests · 411 tickets sold · 0 failed
+  150 s left · 17857 requests · 411 tickets sold · 0 failed
+  135 s left · 21119 requests · 411 tickets sold · 0 failed
+  120 s left · 24023 requests · 411 tickets sold · 0 failed
+  105 s left · 27188 requests · 411 tickets sold · 0 failed
+  90 s left · 30034 requests · 411 tickets sold · 0 failed
+  75 s left · 33362 requests · 411 tickets sold · 0 failed
+  60 s left · 36612 requests · 411 tickets sold · 0 failed
+  45 s left · 39848 requests · 411 tickets sold · 0 failed
+  30 s left · 43148 requests · 411 tickets sold · 0 failed
+  15 s left · 46504 requests · 411 tickets sold · 0 failed
+  0 s left · 49736 requests · 411 tickets sold · 0 failed
+
+Result
+  requests            49736 (207.2/s)
+  failed (5xx/no answer) 0 (0.00 %)
+  latency             p50 24 ms · p95 146 ms · p99 431 ms
+  seats held          500
+  tickets sold        411
+  lost a seat race    407 (409: another buyer was faster; expected)
+  abandoned holds     89 (released by the CronJob after the hold expires)
+  double sales        0

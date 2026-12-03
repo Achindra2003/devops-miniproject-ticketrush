@@ -1,0 +1,27 @@
+PS Mini Project> Jenkins build #2 (triggered during the flash sale): stage results and timings
+build #2  SUCCESS  total 75 s
+  Declarative: Checkout SCM    SUCCESS     1.5 s
+  Test                         SUCCESS    16.3 s
+  Build image                  SUCCESS    10.4 s
+  Security scan                SUCCESS     9.9 s
+  Push                         SUCCESS     1.2 s
+  Deploy (Helm)                SUCCESS    26.8 s
+  Smoke test                   SUCCESS     3.7 s
+  Declarative: Post Actions    SUCCESS     1.6 s
+
+PS Mini Project> Jenkins build #2 console (key lines)
+Checking out Revision eaec62b7cb9a1eeaa2aba7e4209286e798c5cfae (refs/remotes/origin/main)
+Commit message: "Sale banner (ConfigMap via Helm values); shareable event links (#event-N); evidence + PDF scripts"
+# tests 18
+# pass 18
+# fail 0
+Total: 0 (CRITICAL: 0)
+eaec62b7cb9a-b2: digest: sha256:177e0a55d32ef78e8d9a3e8829b1a408ec46c4e326c2d398a770c63b14edba87 size: 2495
+Release "ticketrush" has been upgraded. Happy Helming!
+STATUS: deployed
+REVISION: 3
+smoke OK: 3 events, held A2, running eaec62b7cb9a build 2
+REVISION	UPDATED                 	STATUS    	CHART           	APP VERSION	DESCRIPTION     
+3       	Thu Dec  3 16:22:39 2026	deployed  	ticketrush-1.0.0	1.0.0      	Upgrade complete
+Grafana annotation: Deployed eaec62b7cb9a-b2 (Jenkins #2)
+Finished: SUCCESS

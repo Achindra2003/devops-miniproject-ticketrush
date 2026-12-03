@@ -1,1 +1,19 @@
-PS Mini Project> kubectl -n ticketrush get hpa ticketrush-api --watch   (sampled every 15 s during the flash sale)
+PS Mini Project> kubectl -n ticketrush get events --field-selector involvedObject.kind=HorizontalPodAutoscaler   (rescale events, times in UTC; sale started about 16:21:30 UTC)
+TIME                   REASON                         MESSAGE
+2026-12-03T16:13:22Z   SuccessfulRescale              New size: 2; reason: Current number of replicas below Spec.MinReplicas
+2026-12-03T16:21:59Z   SuccessfulRescale              New size: 4; reason: cpu resource utilization (percentage of request) above target
+2026-12-03T16:22:14Z   SuccessfulRescale              New size: 6; reason: cpu resource utilization (percentage of request) above target
+
+PS Mini Project> kubectl -21:56:01  cpu cpu:   replicas 6
+21:56:16  cpu cpu:   replicas 6
+the sale ran, local time)
+time      NAME             REFERENCE                   TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+21:53:23  ticketrush-api   Deployment/ticketrush-api   cpu: 106%/60%   2     6     6     10m
+21:53:39  ticketrush-api   Deployment/ticketrush-api   cpu: 99%/60%   2     6     6     10m
+21:53:54  ticketrush-api   Deployment/ticketrush-api   cpu: 98%/60%   2     6     6     10m
+21:54:10  ticketrush-api   Deployment/ticketrush-api   cpu: 94%/60%   2     6     6     11m
+21:54:26  ticketrush-api   Deployment/ticketrush-api   cpu: 90%/60%   2     6     6     11m
+21:54:41  ticketrush-api   Deployment/ticketrush-api   cpu: 86%/60%   2     6     6     11m
+21:54:57  ticketrush-api   Deployment/ticketrush-api   cpu: 86%/60%   2     6     6     11m
+21:55:12  ticketrush-api   Deployment/ticketrush-api   cpu: 82%/60%   2     6     6     12m
+21:55:28  ticketrush-api   Deployment/ticketrush-api   cpu: 74%/60%   2     6     6     12m
