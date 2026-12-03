@@ -4,7 +4,17 @@
 #   node release-holds.js  put expired holds back      (CronJob, every minute)
 # Build stamp (shown at /version and in the page footer), passed by the pipeline:
 #   docker build --build-arg GIT_SHA=$(git rev-parse HEAD) --build-arg BUILD_NUMBER=7 --build-arg BUILT_BY=jenkins -t ticketrush .
+# ---- stage 1: install production dependencies (needs npm) ----
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+# ---- stage 2: runtime (no npm) ----
 FROM node:22-alpine
+# The app never runs npm. Removing it drops its bundled packages, where Trivy found
+# fixable CRITICAL CVEs (cross-spawn, tar) on the first CI run: smaller image, smaller attack surface.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 ARG APP_VERSION=1.0.0
 ARG GIT_SHA=unknown
@@ -20,9 +30,8 @@ ENV NODE_ENV=production PORT=3000 \
     APP_VERSION=${APP_VERSION} GIT_SHA=${GIT_SHA} BUILD_NUMBER=${BUILD_NUMBER} BUILT_BY=${BUILT_BY}
 
 WORKDIR /app
-# Dependencies first: this layer is cached until package*.json changes.
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
 COPY *.js ./
 COPY public ./public
 

@@ -49,10 +49,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t ticketrush:${{ github.sha }} --build-arg GIT_SHA=${{ github.sha }} --build-arg BUILT_BY=github-actions .
-      - uses: aquasecurity/trivy-action@0.33.1
-        with:
-          image-ref: ticketrush:${{ github.sha }}
-          scanners: vuln
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
+      - name: Trivy scan (same pinned scanner as Jenkins; fail on fixable CRITICAL vulnerabilities)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1             image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress ticketrush:${{ github.sha }}
