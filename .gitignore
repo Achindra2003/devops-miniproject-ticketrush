@@ -1,0 +1,9 @@
+node_modules/
+.env
+*.log
+# session files for Claude, not part of the project
+CLAUDE.md
+PLAN.md
+HANDOFF.md
+baton*.txt
+2026-*.txt

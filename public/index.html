@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TicketRush — book event tickets</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">Ticket<span>Rush</span></a>
+    <nav><a href="#events">Events</a><a href="#mine">My bookings</a></nav>
+  </header>
+  <p id="banner" class="banner" hidden></p>
+
+  <main>
+    <section id="events-view">
+      <h1>Upcoming events</h1>
+      <div id="events" class="cards" aria-live="polite">Loading…</div>
+    </section>
+
+    <section id="event-view" hidden>
+      <button class="link" id="back" type="button">← All events</button>
+      <h1 id="event-title"></h1>
+      <p id="event-meta" class="muted"></p>
+      <div class="stage">STAGE</div>
+      <div id="seats" class="seats" role="grid" aria-label="Seat map"></div>
+      <p class="legend"><span class="seat available"></span> available <span class="seat selected"></span> selected <span class="seat held"></span> held <span class="seat booked"></span> sold</p>
+
+      <form id="hold-form" class="panel">
+        <p><strong id="picked">No seats selected</strong> <span id="total" class="muted"></span></p>
+        <label>Email <input id="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+        <button id="hold-btn" type="submit" disabled>Hold seats</button>
+      </form>
+
+      <div id="checkout" class="panel" hidden>
+        <p>Seats <strong id="held-seats"></strong> are held for you for <strong id="countdown"></strong>.</p>
+        <button id="pay-btn" type="button">Pay &amp; confirm</button>
+      </div>
+      <p id="message" role="status"></p>
+    </section>
+
+    <section id="mine-view" hidden>
+      <h1>My bookings</h1>
+      <form id="mine-form" class="inline">
+        <input id="mine-email" type="email" required placeholder="you@example.com" aria-label="Email">
+        <button type="submit">Show</button>
+      </form>
+      <div id="mine" class="cards"></div>
+    </section>
+  </main>
+
+  <footer id="footer" class="muted"></footer>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

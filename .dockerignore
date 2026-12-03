@@ -1,0 +1,9 @@
+node_modules
+.git
+tests
+scripts
+charts
+jenkins
+docs
+*.md
+.env
