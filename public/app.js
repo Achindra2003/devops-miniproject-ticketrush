@@ -30,7 +30,7 @@ async function loadEvents() {
         <p>${rupees(e.price_cents)} · <span class="left">${e.available} of ${e.total} seats left</span></p>
         <button type="button" data-id="${e.id}" ${e.available ? '' : 'disabled'}>${e.available ? 'Choose seats' : 'Sold out'}</button>
       </article>`).join('');
-    $('events').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openEvent(events.find((e) => e.id === Number(b.dataset.id)))));
+    $('events').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { location.hash = `#event-${b.dataset.id}`; }));
   } catch (err) {
     $('events').textContent = `Could not load events: ${err.message}`;
   }
@@ -135,7 +135,15 @@ $('mine-form').addEventListener('submit', async (e) => {
 
 // ---------- navigation ----------
 $('back').addEventListener('click', () => { location.hash = '#events'; });
-function navigate() { if (location.hash === '#mine') show('mine-view'); else loadEvents(); }
+async function navigate() {
+  if (location.hash === '#mine') return show('mine-view');
+  const deep = location.hash.match(/^#event-(\d+)$/);   // shareable link straight to an event's seat map
+  if (deep) {
+    const event = (await api('/api/events')).find((e) => e.id === Number(deep[1]));
+    if (event) return openEvent(event);
+  }
+  loadEvents();
+}
 window.addEventListener('hashchange', navigate);
 
 api('/api/config').then((c) => {

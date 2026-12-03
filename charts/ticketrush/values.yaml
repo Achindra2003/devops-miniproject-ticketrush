@@ -21,7 +21,7 @@ autoscaling:                                # flash sales: scale on CPU
 config:                                     # non-secret settings -> ConfigMap -> environment
   holdMinutes: 10
   maxSeatsPerHold: 4
-  banner: ""                                # optional announcement shown at the top of every page
+  banner: "Arena Night: Indie Allstars — tickets are selling fast!"   # announcement shown at the top of every page
 
 postgres:
   image: postgres:17-alpine

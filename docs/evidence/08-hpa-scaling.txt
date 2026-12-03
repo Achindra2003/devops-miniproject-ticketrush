@@ -1,0 +1,1 @@
+PS Mini Project> kubectl -n ticketrush get hpa ticketrush-api --watch   (sampled every 15 s during the flash sale)
