@@ -1,0 +1,8 @@
+apiVersion: v2
+name: ticketrush
+description: TicketRush event ticket booking — web app, PostgreSQL, hold-release CronJob, and its own monitoring (ServiceMonitor, alerts, Grafana dashboard)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+maintainers:
+  - name: Achindra Sharma (2547105)

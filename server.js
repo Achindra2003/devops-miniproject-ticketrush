@@ -83,7 +83,7 @@ async function route(req, res, url) {
 
   if (m === 'GET' && path === '/healthz') return send(res, 200, { status: 'ok' });
   if (m === 'GET' && path === '/readyz') {
-    // Ready only when the database answers: Kubernetes stops sending traffic to a Pod that cannot book.
+    // Database reachable? Used by the smoke test and by people debugging; not the readiness probe (see the chart).
     try { await pool.query('SELECT 1'); return send(res, 200, { status: 'ready' }); } catch { return send(res, 503, { status: 'db_unreachable' }); }
   }
   if (m === 'GET' && path === '/version') return send(res, 200, build);

@@ -1,0 +1,58 @@
+# Continuous integration on every push and pull request: the same checks Jenkins runs before it deploys,
+# on GitHub's machines, so a broken change is visible on the pull request before it reaches main.
+name: CI
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit + database tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:                         # a real PostgreSQL for the booking rules (50 buyers, one seat)
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: ticketrush }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: ci, PGDATABASE: ticketrush }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+
+  helm:
+    name: Helm chart lint + schema check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+      - run: helm lint charts/ticketrush
+      - name: Render and validate against the Kubernetes schemas
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar -xz
+          helm template ticketrush charts/ticketrush -n ticketrush \
+            | ./kubeconform -strict -summary -ignore-missing-schemas \
+                -schema-location default \
+                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+  image:
+    name: Build image + Trivy scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t ticketrush:${{ github.sha }} --build-arg GIT_SHA=${{ github.sha }} --build-arg BUILT_BY=github-actions .
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: ticketrush:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

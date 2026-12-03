@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels: {{- include "ticketrush.labels" . | nindent 4 }}
+data:
+  PGHOST: {{ .Release.Name }}-postgres
+  PGDATABASE: {{ .Values.postgres.database | quote }}
+  PGUSER: {{ .Values.postgres.user | quote }}
+  HOLD_MINUTES: {{ .Values.config.holdMinutes | quote }}
+  MAX_SEATS_PER_HOLD: {{ .Values.config.maxSeatsPerHold | quote }}
+  BANNER: {{ .Values.config.banner | quote }}

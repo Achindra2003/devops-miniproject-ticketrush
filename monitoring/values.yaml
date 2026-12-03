@@ -1,0 +1,66 @@
+# kube-prometheus-stack 94.4.0 for TicketRush.
+# Installs Prometheus, Alertmanager, Grafana, kube-state-metrics and node-exporter.
+# TicketRush's own monitoring (ServiceMonitor, alert rules, dashboard) ships inside its Helm chart.
+
+# kind binds etcd, scheduler, controller-manager and kube-proxy to 127.0.0.1 inside the node:
+# Prometheus cannot scrape them, and their alerts would fire forever. Turn them off.
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules: { etcd: false, kubeSchedulerAlerting: false, kubeSchedulerRecording: false, kubeControllerManager: false, kubeProxy: false, windows: false }
+
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }          # http://localhost:9290
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 2d
+    externalUrl: http://localhost:9290
+    # Pick up ServiceMonitors and PrometheusRules from every namespace, not only this Helm release's:
+    # the app's chart owns its monitoring objects.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 200m, memory: 400Mi }, limits: { memory: 1Gi } }
+
+alertmanager:
+  service: { type: NodePort, nodePort: 30093 }          # http://localhost:9294
+  alertmanagerSpec:
+    externalUrl: http://localhost:9294
+    resources: { requests: { cpu: 20m, memory: 48Mi } }
+  config:
+    route:
+      receiver: ticketrush-team
+      group_by: [alertname, namespace]                  # one notification per problem, not per Pod
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes:
+        - { matchers: [alertname = "Watchdog"], receiver: "null" }
+        - { matchers: [alertname = "InfoInhibitor"], receiver: "null" }
+    inhibit_rules:
+      # The API or the database is down: booking errors and slow bookings are symptoms of that, not separate problems.
+      - source_matchers: [alertname =~ "TicketRushApiDown|TicketRushDatabaseDown"]
+        target_matchers: [alertname =~ "TicketRushBookingErrors|TicketRushSlowBookings"]
+        equal: [namespace]
+      - source_matchers: [severity = "critical"]
+        target_matchers: [severity = "warning"]
+        equal: [alertname, namespace]
+    receivers:
+      # Alerts are shown in the Alertmanager UI. A Slack/Discord/email integration would be added here.
+      - name: ticketrush-team
+      - name: "null"
+
+grafana:
+  admin: { existingSecret: grafana-admin, userKey: admin-user, passwordKey: admin-password }
+  service: { type: NodePort, nodePort: 30300 }          # http://localhost:3300
+  grafana.ini:
+    auth.anonymous: { enabled: true, org_role: Viewer }  # read-only viewers; editing needs the admin login
+  sidecar:
+    dashboards:
+      searchNamespace: ALL                              # the dashboard ships in the app's namespace
+
+kube-state-metrics: { resources: { requests: { cpu: 10m, memory: 32Mi } } }
+prometheus-node-exporter: { resources: { requests: { cpu: 10m, memory: 24Mi } } }

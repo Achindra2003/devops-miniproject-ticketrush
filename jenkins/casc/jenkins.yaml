@@ -1,0 +1,44 @@
+# Jenkins Configuration as Code: security, the admin user and the pipeline job are rebuilt from
+# this file on every start. Nothing is configured by clicking in the UI.
+jenkins:
+  systemMessage: "TicketRush CD: test, build, scan, push, Helm deploy to Kubernetes, smoke test, automatic rollback. Configured as code."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          name: TicketRush Admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8280/
+
+jobs:
+  - script: |
+      pipelineJob('ticketrush') {
+        description('TicketRush continuous deployment. Pipeline definition: Jenkinsfile in the repo.')
+        properties {
+          pipelineTriggers {
+            triggers {
+              pollSCM { scmpoll_spec('H/2 * * * *') }   // GitHub cannot reach localhost, so Jenkins polls it
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/Achindra2003/devops-miniproject-ticketrush.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

@@ -1,0 +1,27 @@
+# Every minute: seats held but never paid for go back on sale.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-release-holds
+  labels: {{- include "ticketrush.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.releaseHolds.schedule | quote }}
+  concurrencyPolicy: Forbid                   # never two releasers at once
+  startingDeadlineSeconds: 50
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 50
+      ttlSecondsAfterFinished: 600
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: release-holds
+              image: {{ include "ticketrush.image" . }}
+              command: [node, release-holds.js]
+              {{- include "ticketrush.env" . | nindent 14 }}
+              resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 96Mi } }
+              securityContext: {{- include "ticketrush.securityContext" . | nindent 16 }}

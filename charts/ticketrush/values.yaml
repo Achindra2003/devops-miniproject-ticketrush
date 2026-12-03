@@ -1,0 +1,39 @@
+# TicketRush Helm values. The pipeline overrides image.tag on every deploy.
+image:
+  repository: localhost:5002/ticketrush     # local registry; kind nodes mirror it to ticketrush-registry:5000
+  tag: dev
+  pullPolicy: IfNotPresent
+
+api:
+  replicas: 2                               # starting size; the HPA takes over from here
+  resources:
+    requests: { cpu: 100m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 192Mi }
+  service:
+    nodePort: 30081                         # http://localhost:8281 through the kind port mapping
+
+autoscaling:                                # flash sales: scale on CPU
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPU: 60
+
+config:                                     # non-secret settings -> ConfigMap -> environment
+  holdMinutes: 10
+  maxSeatsPerHold: 4
+  banner: ""                                # optional announcement shown at the top of every page
+
+postgres:
+  image: postgres:17-alpine
+  database: ticketrush
+  user: ticketrush
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 384Mi }
+
+releaseHolds:
+  schedule: "* * * * *"                     # every minute: unpaid seats go back on sale quickly
+
+monitoring:
+  enabled: true                             # ServiceMonitor + PrometheusRule + Grafana dashboard

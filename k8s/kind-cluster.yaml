@@ -1,0 +1,19 @@
+# TicketRush cluster: 1 control-plane + 2 workers. UIs are NodePorts mapped to fixed host ports.
+# Nodes pull images from the local registry (ticketrush-registry:5000, pushed to as localhost:5002)
+# through the containerd mirror that scripts/up.js configures.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ticketrush
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30081, hostPort: 8281 }   # TicketRush     http://localhost:8281
+      - { containerPort: 30300, hostPort: 3300 }   # Grafana        http://localhost:3300
+      - { containerPort: 30090, hostPort: 9290 }   # Prometheus     http://localhost:9290
+      - { containerPort: 30093, hostPort: 9294 }   # Alertmanager   http://localhost:9294 (9093 is held by Windows HTTP.sys)
+  - role: worker
+  - role: worker

@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "ticketrush.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  # Zero-downtime deploys: start one new Pod, wait until it is Ready, only then stop an old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: ticketrush, app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
+      annotations:
+        # A config change alone (e.g. a new banner) restarts the Pods so they read it.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: 20
+      topologySpreadConstraints:              # spread Pods over both workers: one node failing leaves the site up
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
+      containers:
+        - name: api
+          image: {{ include "ticketrush.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 3000 }]
+          {{- include "ticketrush.env" . | nindent 10 }}
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 15
+          # Readiness checks the process, NOT the database: if Postgres goes down, every Pod turning
+          # unready at once would turn a DB problem into "connection refused" for every user, and hide
+          # the errors from our metrics. Instead the API answers with a clear error and alerts fire.
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:                        # restart a hung process (not a DB outage: that is readiness)
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }  # let the Service drop this Pod before it stops accepting
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- include "ticketrush.securityContext" . | nindent 12 }}

@@ -1,0 +1,29 @@
+# Local Jenkins controller for TicketRush CD. Start with `npm run jenkins:up` (creates jenkins/.env first).
+services:
+  jenkins:
+    build: .
+    image: ticketrush-jenkins:lts
+    container_name: ticketrush-jenkins
+    # shortcut: root so the pipeline can use the mounted Docker socket on Docker Desktop;
+    # a shared server would use a dedicated build agent instead of root on the controller.
+    user: root
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8280:8080"
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?run npm run jenkins:up to generate jenkins/.env}
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run npm run jenkins:up}
+      KUBECONFIG: /kube/config
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./casc:/var/jenkins_home/casc:ro
+      - ./.secrets/kubeconfig:/kube/config:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [kind]   # reach the kind API server, Grafana's NodePort and the test database by name
+
+volumes:
+  jenkins_home:
+
+networks:
+  kind:
+    external: true

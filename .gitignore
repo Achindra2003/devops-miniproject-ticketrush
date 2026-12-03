@@ -7,3 +7,5 @@ PLAN.md
 HANDOFF.md
 baton*.txt
 2026-*.txt
+jenkins/.env
+jenkins/.secrets/

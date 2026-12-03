@@ -1,7 +1,7 @@
 {
   "name": "ticketrush",
   "version": "1.0.0",
-  "description": "TicketRush — event ticket booking, built, deployed and monitored with GitHub Actions, Jenkins, Helm, Kubernetes, Prometheus and Grafana",
+  "description": "TicketRush: event ticket booking, built, deployed and monitored with GitHub Actions, Jenkins, Helm, Kubernetes, Prometheus and Grafana",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -11,9 +11,12 @@
     "up": "node scripts/up.js",
     "down": "kind delete cluster --name ticketrush",
     "flash-sale": "node scripts/flash-sale.js",
-    "report:pdf": "python scripts/build-pdf.py"
+    "report:pdf": "python scripts/build-pdf.py",
+    "jenkins:up": "node scripts/jenkins-up.js"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "pg": "^8.13.1"
   },

@@ -1,0 +1,25 @@
+# Schema migration + seed data, as a Helm hook:
+#   post-install  -> runs after the first install created PostgreSQL
+#   pre-upgrade   -> runs before new API Pods roll out, so new code never meets an old schema
+# If it fails, the release fails (and --atomic rolls it back).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "ticketrush.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 180
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "ticketrush.image" . }}
+          command: [node, migrate.js]
+          {{- include "ticketrush.env" . | nindent 10 }}
+          securityContext: {{- include "ticketrush.securityContext" . | nindent 12 }}

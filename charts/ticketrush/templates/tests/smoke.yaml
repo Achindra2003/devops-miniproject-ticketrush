@@ -1,0 +1,38 @@
+# `helm test`: after every deploy the pipeline runs this inside the cluster, against the new version.
+# It walks the real booking path: list events, read a seat map, hold a free seat. The hold is never
+# paid, so it expires and the CronJob puts the seat back on sale. Any failure -> Jenkins rolls back.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-smoke
+  labels: {{- include "ticketrush.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: smoke
+      image: {{ include "ticketrush.image" . }}
+      securityContext: {{- include "ticketrush.securityContext" . | nindent 8 }}
+      env: [{ name: BASE, value: "http://{{ .Release.Name }}-api" }]
+      command:
+        - node
+        - -e
+        - |
+          const base = process.env.BASE;
+          const get = async (p) => { const r = await fetch(base + p); if (!r.ok) throw new Error(`GET ${p} -> ${r.status}`); return r.json(); };
+          (async () => {
+            await get('/readyz');
+            const events = await get('/api/events');
+            if (!events.length) throw new Error('no events listed');
+            const event = events.find((e) => e.available > 0) || events[0];
+            const seat = (await get(`/api/events/${event.id}/seats`)).find((s) => s.status === 'available');
+            if (seat) {
+              const r = await fetch(base + '/api/holds', { method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ eventId: event.id, seats: [seat.seat_no], email: 'smoke-test@ticketrush.local' }) });
+              if (r.status !== 201) throw new Error(`POST /api/holds -> ${r.status} ${await r.text()}`);
+            }
+            const v = await get('/version');
+            console.log(`smoke OK: ${events.length} events, held ${seat ? seat.seat_no : 'nothing (sold out)'}, running ${v.commit.slice(0, 12)} build ${v.build}`);
+          })().catch((e) => { console.error('smoke FAILED:', e.message); process.exit(1); });
