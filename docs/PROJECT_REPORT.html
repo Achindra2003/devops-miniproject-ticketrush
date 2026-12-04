@@ -1,0 +1,1073 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TicketRush — Mini Project Report</title><style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+* { box-sizing: border-box; }
+body { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12pt; line-height: 1.38; color: #111; margin: 0; }
+p { margin: 0 0 10pt 0; text-align: justify; }
+.title-block { text-align: center; margin-bottom: 18pt; }
+.title-block h1 { font-size: 20pt; margin: 0 0 6pt 0; }
+.title-block .subtitle { font-size: 13.5pt; font-weight: bold; margin: 0 0 12pt 0; }
+.title-block .meta-line { margin: 2pt 0; }
+h1 { display: none; }
+h2 { font-size: 13.5pt; margin: 18pt 0 8pt 0; break-after: avoid; }
+h3 { font-size: 12pt; margin: 12pt 0 6pt 0; break-after: avoid; }
+h4 { font-size: 12pt; font-style: italic; margin: 10pt 0 4pt 0; }
+ul, ol { margin: 6pt 0 12pt 0; padding-left: 22pt; }
+li { text-align: justify; margin-bottom: 4pt; }
+figure { margin: 12pt 0; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; max-height: 300px; border: 1px solid #bbb; }
+figure.dash img { max-height: 520px; }
+figure.ui img { max-height: 340px; }
+figcaption { font-style: italic; font-size: 10.5pt; margin-top: 6pt; }
+pre { background: #f6f6f4; border: 1px solid #ddd; font-family: Consolas, "Courier New", monospace; font-size: 8.6pt;
+  line-height: 1.33; padding: 8pt 10pt; white-space: pre-wrap; word-wrap: break-word; break-inside: avoid; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 10pt; }
+pre code { font-size: inherit; }
+table { width: 100%; border-collapse: collapse; margin: 10pt 0 14pt 0; font-size: 10pt; break-inside: avoid; }
+th, td { border: 1px solid #999; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+th { background: #eee; text-align: center; }
+hr { border: none; border-top: 1px solid #999; margin: 14pt 0; }
+blockquote { margin: 8pt 0; padding: 6pt 10pt; border-left: 3px solid #999; background: #f7f7f7; font-size: 11pt; }
+a { color: #111; }
+</style></head><body><div class="title-block">
+<h2 style="font-size:20pt;margin:0 0 6pt 0;">Mini Project Report</h2>
+<div class="subtitle">TicketRush — An End-to-End DevOps Project<br>Event Ticket Booking with CI/CD (GitHub Actions + Jenkins), Kubernetes &amp; Helm, and Prometheus/Grafana Monitoring</div>
+<div class="meta-line">Achindra Sharma — 2547105 (Individual Submission)</div>
+<div class="meta-line">4MCA A — MCA Trimester 5: DevOps</div>
+<div class="meta-line" style="margin-top:8pt;">Repository: https://github.com/Achindra2003/devops-miniproject-ticketrush</div>
+<div class="meta-line">App http://localhost:8281 · Jenkins :8280 · Grafana :3300 · Prometheus :9290 · Alertmanager :9294</div>
+</div><hr><blockquote>
+<p><strong>Evidence policy.</strong> Every terminal figure in this
+report is real command output, captured from the running system by
+<code>scripts/evidence.py</code>. The raw text behind each one is in
+<code>docs/evidence/NN-*.txt</code>. Browser figures are headless
+screenshots of the real app, Prometheus, Alertmanager and Grafana pages,
+taken during the runs described. No output was typed by hand. One file
+was repaired, not edited: in <code>08-hpa-scaling.txt</code>, a killed
+sampler process had overwritten the caption line with 2 stray lines. The
+stray lines were removed and the caption restored (section 10).</p>
+</blockquote>
+<hr />
+<h2 id="1-introduction-and-problem-statement">1. Introduction and
+Problem Statement</h2>
+<p>TicketRush sells tickets for events such as concerts and festivals. A
+buyer opens an event, picks seats on a seat map, <strong>holds</strong>
+them for 10 minutes and presses <strong>Pay</strong>. The booking is
+then confirmed.</p>
+<p>This is an ordinary product, not an app about DevOps. Ticket selling
+is still a hard case for a small web app, because of how its traffic and
+failures behave:</p>
+<ul>
+<li><strong>Flash sales.</strong> When booking opens, most buyers arrive
+in the same minute.</li>
+<li><strong>No time for downtime.</strong> The site can't be stopped for
+a deploy while a sale is live.</li>
+<li><strong>Expensive mistakes.</strong> A broken release, or one seat
+sold to two people, costs money and trust immediately.</li>
+</ul>
+<p>Each of these needs is the reason for one DevOps piece in the
+project:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">TicketRush's real problem</th>
+<th style="text-align: left;">What would go wrong</th>
+<th style="text-align: left;">What solves it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Flash sales: traffic jumps the moment
+booking opens</td>
+<td style="text-align: left;">One server is overwhelmed; fans get
+timeouts</td>
+<td style="text-align: left;">Kubernetes <strong>HPA</strong> scales the
+API from 2 to 6 Pods on CPU</td>
+</tr>
+<tr>
+<td style="text-align: left;">You can't take the site down to deploy
+during a sale</td>
+<td style="text-align: left;">Every deploy loses sales</td>
+<td style="text-align: left;"><strong>Jenkins</strong> CD +
+<strong>Helm</strong> rolling upgrade (<code>maxUnavailable: 0</code>):
+zero downtime</td>
+</tr>
+<tr>
+<td style="text-align: left;">A broken release during a sale loses
+money</td>
+<td style="text-align: left;">Booking breaks for everyone until someone
+notices</td>
+<td style="text-align: left;"><code>helm test</code> smoke test after
+every deploy; failure means <strong>automatic rollback</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Failed bookings must be noticed in
+minutes, not from complaints</td>
+<td style="text-align: left;">The team learns from angry customers</td>
+<td style="text-align: left;"><strong>Prometheus + Grafana</strong>
+track bookings, latency and seats; <strong>Alertmanager</strong> alerts,
+with inhibition</td>
+</tr>
+<tr>
+<td style="text-align: left;">Seats held but never paid for must go back
+on sale</td>
+<td style="text-align: left;">Unpaid seats stay off sale</td>
+<td style="text-align: left;">Kubernetes <strong>CronJob</strong>
+releases expired holds every minute</td>
+</tr>
+<tr>
+<td style="text-align: left;">Two people must never get the same
+seat</td>
+<td style="text-align: left;">The worst possible bug for a ticket
+seller</td>
+<td style="text-align: left;">One conditional <code>UPDATE</code> in a
+transaction; <strong>CI</strong> runs a 50-buyer race test on every
+change</td>
+</tr>
+<tr>
+<td style="text-align: left;">The database password must not live in
+code</td>
+<td style="text-align: left;">It ends up on GitHub</td>
+<td style="text-align: left;">Kubernetes <strong>Secret</strong>,
+generated by Helm and kept across upgrades</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-objectives">2. Objectives</h2>
+<ol type="1">
+<li>Build a working booking product: events, a seat map, holds, bookings
+and "my bookings".</li>
+<li>Package it as one container image, with tests, a vulnerability scan
+and a non-root runtime.</li>
+<li>Run it on Kubernetes with a Helm chart covering the API, database,
+migration, CronJob, autoscaling, configuration, secrets and a smoke
+test.</li>
+<li><strong>CI with GitHub Actions:</strong> check every push (tests
+against real PostgreSQL, chart validation, image build and Trivy
+scan).</li>
+<li><strong>CD with Jenkins:</strong> deploy every good commit to the
+cluster with zero downtime, verify it with a smoke test, and roll back
+automatically on failure.</li>
+<li><strong>Monitoring:</strong> ship metrics, alert rules and a
+dashboard inside the chart, so monitoring is versioned with the
+app.</li>
+<li>Prove each part on the live system: a flash sale, a deploy during
+the sale, a broken release, and a database outage.</li>
+</ol>
+<h2 id="3-architecture">3. Architecture</h2>
+<pre><code>developer ── git push ──► GitHub
+                            ├─► GitHub Actions (CI, every push/PR)
+                            │     tests vs real Postgres · helm lint + kubeconform · docker build + Trivy
+                            └─ pollSCM (2 min) ─► Jenkins in Docker, configured as code (CD)
+                                  test → build image &lt;sha12&gt;-b&lt;n&gt; → Trivy (fail on CRITICAL)
+                                  → push localhost:5002 → helm upgrade --rollback-on-failure --wait
+                                  → helm test (smoke: book a seat end to end) → helm rollback on failure
+
+kind cluster &quot;ticketrush&quot; (1 control plane + 2 workers, Kubernetes v1.32.2)
+  ns ticketrush : API Deployment (2→6 HPA, PDB, probes, rolling update) · Service NodePort → :8281
+                  Postgres StatefulSet + PVC · ConfigMap · Secret · migration Job (Helm hook)
+                  CronJob release-holds (every minute) · helm test Pod
+                  ServiceMonitor · PrometheusRule (5 alerts) · Grafana dashboard ConfigMap   ← all in the Helm chart
+  ns monitoring : kube-prometheus-stack 94.4.0 (Prometheus, Alertmanager, Grafana, kube-state-metrics) · metrics-server</code></pre>
+<p><strong>Why CI and CD are split:</strong></p>
+<ul>
+<li><strong>CI</strong> asks "is this change correct?". GitHub Actions
+runs it for every push and pull request.</li>
+<li><strong>CD</strong> asks "put it live, safely". Jenkins runs it on
+the laptop, because the Kubernetes cluster is local and GitHub can't
+reach it.</li>
+<li>Jenkins polls GitHub every 2 minutes (<code>pollSCM</code>) for the
+same reason: a webhook can't reach <code>localhost</code>.</li>
+</ul>
+<h3 id="environment">Environment</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Component</th>
+<th style="text-align: left;">Version / detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Host</td>
+<td style="text-align: left;">Windows 11, Docker Desktop (engine
+29.1.3), 6.7 GiB for Docker</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kubernetes</td>
+<td style="text-align: left;">kind, 3 nodes, v1.32.2</td>
+</tr>
+<tr>
+<td style="text-align: left;">Helm</td>
+<td style="text-align: left;">4</td>
+</tr>
+<tr>
+<td style="text-align: left;">App</td>
+<td style="text-align: left;">Node.js 22, <code>pg</code> (only
+dependency), PostgreSQL 17</td>
+</tr>
+<tr>
+<td style="text-align: left;">CI</td>
+<td style="text-align: left;">GitHub Actions
+(<code>actions/checkout@v6</code>, <code>setup-node@v6</code>,
+<code>azure/setup-helm@v4</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">CD</td>
+<td style="text-align: left;">Jenkins LTS in Docker, JCasC + Job DSL,
+Trivy 0.58.1 as a container</td>
+</tr>
+<tr>
+<td style="text-align: left;">Monitoring</td>
+<td style="text-align: left;">kube-prometheus-stack 94.4.0,
+metrics-server</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-the-application">4. The Application</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Part</th>
+<th style="text-align: left;">Tech</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">UI</td>
+<td style="text-align: left;">static HTML/CSS/JavaScript served by the
+API, no framework</td>
+</tr>
+<tr>
+<td style="text-align: left;">API</td>
+<td style="text-align: left;">Node.js 22, the built-in
+<code>node:http</code> module</td>
+</tr>
+<tr>
+<td style="text-align: left;">Database</td>
+<td style="text-align: left;">PostgreSQL 17: <code>events</code>,
+<code>seats</code>, <code>bookings</code>, <code>holds</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>API:</strong></p>
+<ul>
+<li><code>GET /api/events</code>,
+<code>GET /api/events/:id/seats</code>;</li>
+<li><code>POST /api/holds</code> <code>{eventId, seats[], email}</code>,
+which holds up to 4 seats for 10 minutes;</li>
+<li><code>POST /api/bookings</code> <code>{holdId}</code> ("Pay": the
+payment itself is mocked);</li>
+<li><code>GET /api/bookings?email=</code>;</li>
+<li><code>/healthz</code> (process alive), <code>/readyz</code>
+(database reachable), <code>/version</code> (build stamp),
+<code>/metrics</code> (Prometheus).</li>
+</ul>
+<figure><img src="screenshots/02-app-events.png" alt="Screenshot 02: events page"><figcaption>Figure 1: The TicketRush home page with the 3 seeded events. The banner comes from a Helm value through a ConfigMap and was changed by a live deploy (section 9.2).</figcaption></figure>
+
+<figure><img src="screenshots/03-app-seat-map.png" alt="Screenshot 03: seat map"><figcaption>Figure 2: An event's seat map. Grey seats are sold, amber are held by another buyer. The footer shows the exact commit and Jenkins build that is running.</figcaption></figure>
+
+<h3 id="no-double-booking">No double booking</h3>
+<p>Holding seats is <strong>one</strong> database statement inside a
+transaction:</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode sql"><code class="sourceCode sql"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">UPDATE</span> seats <span class="kw">SET</span> status <span class="op">=</span> <span class="st">&#39;held&#39;</span>, hold_id <span class="op">=</span> $<span class="dv">1</span>, hold_until <span class="op">=</span> now() <span class="op">+</span> <span class="dt">interval</span> <span class="st">&#39;10 min&#39;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WHERE</span> event_id <span class="op">=</span> $<span class="dv">2</span> <span class="kw">AND</span> seat_no <span class="op">=</span> <span class="kw">ANY</span>($<span class="dv">3</span>) <span class="kw">AND</span> <span class="op">&lt;</span>seat <span class="kw">is</span> available, <span class="kw">or</span> its hold has expired<span class="op">&gt;</span></span></code></pre></div>
+<p>PostgreSQL applies updates to the same row one at a time. When many
+buyers race for one seat, the first one changes the row. For the others
+the row is no longer available, so they update 0 rows. If the number of
+updated rows is smaller than the number of seats asked for, the
+transaction is rolled back and the buyer gets <strong>409 "seats were
+just taken"</strong>. Holds are all or nothing.</p>
+<p>The test suite fires <strong>50 parallel holds at one seat</strong>
+against a real PostgreSQL and expects exactly 1 success and 49 × 409. It
+runs in GitHub Actions and in Jenkins on every change. The full suite
+has <strong>18 tests</strong>.</p>
+<h3 id="metrics">Metrics</h3>
+<p><code>metrics.js</code> is a small hand-written Prometheus client
+(counters, gauges, histograms), reused from Lab 8.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Metric</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td
+style="text-align: left;"><code>ticketrush_http_requests_total{route, code}</code></td>
+<td style="text-align: left;">requests per endpoint and status code, for
+error rates</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>ticketrush_http_request_duration_seconds</code></td>
+<td style="text-align: left;">request latency histogram, for
+p50/p95</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>ticketrush_bookings_total{result}</code></td>
+<td style="text-align: left;">bookings confirmed / expired / error: the
+business view</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>ticketrush_seat_holds_total{result}</code></td>
+<td style="text-align: left;">holds that succeeded or lost a race
+(409)</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>ticketrush_seats_available{event}</code></td>
+<td style="text-align: left;">seats left per event, read from the DB at
+scrape time</td>
+</tr>
+</tbody>
+</table>
+<p>Routes are labelled with their pattern
+(<code>/api/events/:id/seats</code>), never the raw URL, so the number
+of time series stays fixed.</p>
+<h2 id="5-containerisation">5. Containerisation</h2>
+<p>The <code>Dockerfile</code> builds <strong>one image that does three
+jobs</strong>:</p>
+<ul>
+<li><code>node server.js</code> is the web app (Deployment);</li>
+<li><code>node migrate.js</code> is the schema and seed data (Helm hook
+Job);</li>
+<li><code>node release-holds.js</code> puts expired holds back on sale
+(CronJob).</li>
+</ul>
+<p>There is one artifact to build, scan, tag and roll back.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Choice</th>
+<th style="text-align: left;">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Multi-stage build:
+<code>npm ci --omit=dev</code> in stage 1, runtime in stage 2</td>
+<td style="text-align: left;">The runtime image has no build tools</td>
+</tr>
+<tr>
+<td style="text-align: left;">npm and corepack <strong>removed</strong>
+from the runtime image</td>
+<td style="text-align: left;">The app never runs npm. Trivy's first CI
+run found 2 fixable CRITICAL CVEs in npm's bundled
+<code>cross-spawn</code> and <code>tar</code>. Removing npm removed them
+(section 10)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>USER 1000</code> (numeric)</td>
+<td style="text-align: left;">Non-root, and Kubernetes
+<code>runAsNonRoot</code> can verify a numeric UID</td>
+</tr>
+<tr>
+<td style="text-align: left;">Build arguments <code>GIT_SHA</code>,
+<code>BUILD_NUMBER</code>, <code>BUILT_BY</code></td>
+<td style="text-align: left;"><code>/version</code> and the page footer
+say exactly which commit and build is running</td>
+</tr>
+<tr>
+<td style="text-align: left;">Dependencies copied before code</td>
+<td style="text-align: left;">A code-only change reuses the cached
+dependency layer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-kubernetes-and-helm">6. Kubernetes and Helm</h2>
+<p><strong>kind</strong> runs a real 3-node Kubernetes cluster inside
+Docker. <code>npm run up</code> (<code>scripts/up.js</code>) creates
+everything and is safe to run again:</p>
+<ol type="1">
+<li>a local registry <code>localhost:5002</code>, which every kind node
+is told about;</li>
+<li>the cluster;</li>
+<li>metrics-server (with <code>--kubelet-insecure-tls</code>, needed on
+kind);</li>
+<li>kube-prometheus-stack;</li>
+<li>the first image and <code>helm install</code>.</li>
+</ol>
+<p><strong>Helm</strong> packages all of TicketRush's Kubernetes objects
+into one chart, <code>charts/ticketrush/</code>. It adds settings
+(<code>values.yaml</code>), release history, <code>helm rollback</code>,
+hooks and <code>helm test</code>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Template</th>
+<th style="text-align: left;">Object</th>
+<th style="text-align: left;">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>deployment.yaml</code></td>
+<td style="text-align: left;">Deployment
+<code>ticketrush-api</code></td>
+<td style="text-align: left;">Rolling update
+<code>maxSurge: 1, maxUnavailable: 0</code>: a new Pod must be ready
+before an old one stops. <code>preStop</code> sleep 5 s + graceful
+<code>SIGTERM</code> drain. Non-root, read-only root filesystem, all
+capabilities dropped</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>service.yaml</code></td>
+<td style="text-align: left;">Service, NodePort 30081 →
+localhost:8281</td>
+<td style="text-align: left;">One stable address for all API Pods</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>hpa.yaml</code></td>
+<td style="text-align: left;">HPA + PodDisruptionBudget</td>
+<td style="text-align: left;">2 → 6 Pods at 60 % CPU. Scale up 100 %
+every 15 s with no stabilisation; scale down 1 Pod per 30 s after 120 s.
+PDB <code>minAvailable: 1</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>postgres.yaml</code></td>
+<td style="text-align: left;">StatefulSet + Service + PVC (1 Gi)</td>
+<td style="text-align: left;">The database; data survives Pod
+restarts</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>configmap.yaml</code></td>
+<td style="text-align: left;">ConfigMap</td>
+<td style="text-align: left;">Hold minutes, max seats, banner text. A
+checksum annotation restarts Pods when it changes</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>secret.yaml</code></td>
+<td style="text-align: left;">Secret</td>
+<td style="text-align: left;">DB password from
+<code>randAlphaNum 24</code> on first install, then kept with
+<code>lookup</code> on every upgrade</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>migrate-job.yaml</code></td>
+<td style="text-align: left;">Job, hook
+<code>post-install,pre-upgrade</code></td>
+<td style="text-align: left;">The schema is updated before new code
+rolls out. <code>post-install</code> because on the first install
+Postgres must exist first</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>cronjob.yaml</code></td>
+<td style="text-align: left;">CronJob, every minute</td>
+<td style="text-align: left;"><code>release-holds.js</code>.
+<code>concurrencyPolicy: Forbid</code>, history limits</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tests/smoke.yaml</code></td>
+<td style="text-align: left;">Pod (<code>helm test</code>)</td>
+<td style="text-align: left;">Lists events, reads a seat map and holds a
+seat, against the newly deployed version</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>monitoring.yaml</code></td>
+<td style="text-align: left;">ServiceMonitor, PrometheusRule, dashboard
+ConfigMap</td>
+<td style="text-align: left;">Monitoring ships with the app (section
+8)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Probes:</strong></p>
+<ul>
+<li><strong>startupProbe</strong> gives the app time to start.</li>
+<li><strong>readinessProbe</strong> (<code>/healthz</code>) decides when
+a Pod gets traffic.</li>
+<li><strong>livenessProbe</strong> (<code>/healthz</code>) restarts a
+stuck container.</li>
+</ul>
+<p><strong>Readiness deliberately does not check the database.</strong>
+If it did, a database outage would make every Pod unready at once.
+Buyers would get "connection refused" instead of a clear error, and the
+app's error metrics would go silent. Instead, the API keeps answering
+with a clear "please retry" error, and a specific alert
+(<code>TicketRushDatabaseDown</code>) names the cause. Section 9.4 shows
+this happening.</p>
+<figure><img src="screenshots/15-cluster-state.png" alt="Screenshot 15: cluster state"><figcaption>Figure 3: The running system: 3 nodes; the API Deployment, Postgres StatefulSet, Services, HPA, PDB, CronJob and PVC; both Helm releases; and <code>/version</code> reporting Jenkins build 5.</figcaption></figure>
+
+<h2 id="7-cicd-github-actions-and-jenkins">7. CI/CD: GitHub Actions and
+Jenkins</h2>
+<h3 id="71-github-actions-ci-githubworkflowsciyml">7.1 GitHub Actions
+(CI): <code>.github/workflows/ci.yml</code></h3>
+<p>On every push and pull request, three jobs run in parallel:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Job</th>
+<th style="text-align: left;">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Unit + database tests</td>
+<td style="text-align: left;"><code>npm ci</code>, <code>npm test</code>
+with a <code>postgres:17</code> service container: all 18 tests,
+including the 50-buyer race</td>
+</tr>
+<tr>
+<td style="text-align: left;">Helm chart lint + schema check</td>
+<td style="text-align: left;"><code>helm lint</code>, then
+<code>helm template</code> piped to <code>kubeconform -strict</code>
+against the Kubernetes schemas</td>
+</tr>
+<tr>
+<td style="text-align: left;">Build image + Trivy scan</td>
+<td style="text-align: left;"><code>docker build</code>, then Trivy
+0.58.1. A <strong>fixable CRITICAL</strong> vulnerability fails the
+build</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="screenshots/01-ci-runs.png" alt="Screenshot 01: CI runs"><figcaption>Figure 4: GitHub Actions runs for the last 6 pushes, and the 3 jobs of one run. The red run is the first chart commit: its failure (Trivy) led to the npm-free image.</figcaption></figure>
+
+<h3 id="72-jenkins-cd-jenkinsfile">7.2 Jenkins (CD):
+<code>Jenkinsfile</code></h3>
+<p>Jenkins runs in Docker on the laptop. Lab 7's setup is reused: an
+image with pinned tools (plus <code>helm</code> and
+<code>kubectl</code>), the Docker socket, and <strong>Configuration as
+Code</strong> (<code>jenkins/casc/jenkins.yaml</code>). The admin user,
+security settings and the <code>ticketrush</code> pipeline job are
+created from that file on every start, not by clicking.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Checkout</td>
+<td style="text-align: left;">the commit found by
+<code>pollSCM('H/2 * * * *')</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Test</td>
+<td style="text-align: left;"><code>npm ci</code>; a throwaway
+<code>postgres:17-alpine</code> container on the <code>kind</code>
+network; all 18 tests</td>
+</tr>
+<tr>
+<td style="text-align: left;">Build image</td>
+<td style="text-align: left;"><code>docker build</code>, tag
+<code>&lt;sha12&gt;-b&lt;build&gt;</code>. Tags never change, so a
+rebuild can't overwrite a rollback target</td>
+</tr>
+<tr>
+<td style="text-align: left;">Security scan</td>
+<td style="text-align: left;">Trivy, same rule as CI</td>
+</tr>
+<tr>
+<td style="text-align: left;">Push</td>
+<td style="text-align: left;">to <code>localhost:5002</code>, which the
+cluster pulls from</td>
+</tr>
+<tr>
+<td style="text-align: left;">Deploy (Helm)</td>
+<td
+style="text-align: left;"><code>helm upgrade --install … --set image.tag=&lt;tag&gt; --rollback-on-failure --wait --timeout 5m</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Smoke test</td>
+<td style="text-align: left;"><code>helm test</code>. On failure:
+<code>helm rollback</code>, a Grafana annotation, and the build
+fails</td>
+</tr>
+<tr>
+<td style="text-align: left;">Post</td>
+<td style="text-align: left;"><code>helm history</code>, a "Deployed …"
+annotation on the Grafana dashboard, and the throwaway DB removed</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two safety nets:</strong></p>
+<ol type="1">
+<li>If the new Pods never become ready (for example, the app crashes on
+start), Helm's <code>--rollback-on-failure</code> reverts. Because of
+<code>maxUnavailable: 0</code>, the old Pods served traffic the whole
+time.</li>
+<li>If the Pods start but booking is broken, the smoke test fails and
+Jenkins runs <code>helm rollback</code>. Section 9.3 shows this on a
+real broken commit.</li>
+</ol>
+<h2 id="8-monitoring-and-alerting">8. Monitoring and Alerting</h2>
+<p><strong>kube-prometheus-stack 94.4.0</strong> runs in the
+<code>monitoring</code> namespace. It is installed with
+<code>monitoring/values.yaml</code>, adapted from Lab 8:</p>
+<ul>
+<li>the Prometheus Operator picks up ServiceMonitors and rules from
+every namespace;</li>
+<li>the Grafana sidecar loads dashboards from every namespace;</li>
+<li>Prometheus keeps data for 2 days, to fit the laptop's memory.</li>
+</ul>
+<p>The TicketRush chart ships its own monitoring in
+<code>templates/monitoring.yaml</code>:</p>
+<ul>
+<li>a <strong>ServiceMonitor</strong>: Prometheus scrapes every API
+Pod's <code>/metrics</code> every 15 s;</li>
+<li>a <strong>PrometheusRule</strong> with 5 alerts;</li>
+<li>the <strong>Grafana dashboard</strong> as a ConfigMap labelled
+<code>grafana_dashboard: "1"</code>.</li>
+</ul>
+<p>A new version of the app therefore deploys its own matching alerts
+and dashboard.</p>
+<figure><img src="screenshots/05-prometheus-targets.png" alt="Screenshot 05: Prometheus targets"><figcaption>Figure 5: Prometheus discovered both API Pods through the ServiceMonitor; both are UP.</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Alert</th>
+<th style="text-align: left;">Fires when</th>
+<th style="text-align: left;">Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>TicketRushApiDown</code></td>
+<td style="text-align: left;">no API Pod can be scraped for 1 min</td>
+<td style="text-align: left;">critical</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TicketRushDatabaseDown</code></td>
+<td style="text-align: left;">the Postgres StatefulSet has no ready
+replica for 1 min</td>
+<td style="text-align: left;">critical</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TicketRushBookingErrors</code></td>
+<td style="text-align: left;">more than 5 % of hold/booking requests
+return 5xx for 2 min</td>
+<td style="text-align: left;">critical</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TicketRushSlowBookings</code></td>
+<td style="text-align: left;">p95 of hold/booking requests above 1 s for
+5 min</td>
+<td style="text-align: left;">warning</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>TicketRushHoldReleaseFailing</code></td>
+<td style="text-align: left;">the CronJob has not succeeded for 5
+min</td>
+<td style="text-align: left;">warning</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Alertmanager:</strong></p>
+<ul>
+<li>Alerts are grouped per alert name and sent to the receiver
+<code>ticketrush-team</code>, shown in the Alertmanager UI. A Slack or
+email receiver would be a few more lines in
+<code>monitoring/values.yaml</code>. It was left out on purpose, to keep
+webhook URLs out of the project.</li>
+<li><strong>Inhibition:</strong> while <code>TicketRushApiDown</code> or
+<code>TicketRushDatabaseDown</code> fires,
+<code>TicketRushBookingErrors</code> and
+<code>TicketRushSlowBookings</code> are suppressed. They are symptoms of
+that one cause. One problem gives one alert to act on.</li>
+<li>The <code>for:</code> durations stop alerts firing on a 10-second
+blip.</li>
+</ul>
+<p><strong>Grafana dashboard</strong> "TicketRush — bookings, health and
+scaling":</p>
+<ul>
+<li>a top row with tickets sold, booking success %, p95 booking latency,
+API Pods, database up/down and alerts firing;</li>
+<li>graphs of bookings and holds per minute, seats left per event,
+requests per second by route, latency, 5xx errors, autoscaling (desired
+vs available Pods) and CPU per Pod;</li>
+<li>every Jenkins deploy or rollback draws a vertical marker.</li>
+</ul>
+<h2 id="9-results-the-demo-run-for-real">9. Results: The Demo, Run for
+Real</h2>
+<p>All four scenarios below were run on the live system. The numbers
+come from the evidence files.</p>
+<h3 id="91-flash-sale-and-autoscaling">9.1 Flash sale and
+autoscaling</h3>
+<p><code>npm run flash-sale -- --users 60 --seconds 240</code> starts 60
+concurrent buyers on Arena Night (500 seats). Each buyer browses, holds
+1–4 seats, and pays or abandons the hold. The script uses no keep-alive
+and the API answers <code>Connection: close</code>. kube-proxy balances
+per TCP connection, so this spreads the load across all Pods.</p>
+<figure><img src="screenshots/07-flash-sale.png" alt="Screenshot 07: flash sale"><figcaption>Figure 6: The flash sale: 49,736 requests in 240 s (207/s), 0 failed, p95 146 ms, 411 tickets sold, 407 lost races (409, expected) and 0 double sales.</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Result</th>
+<th style="text-align: left;">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Requests</td>
+<td style="text-align: left;">49,736 (207.2/s)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Failed (5xx or no answer)</td>
+<td style="text-align: left;"><strong>0 (0.00 %)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Latency</td>
+<td style="text-align: left;">p50 24 ms · p95 146 ms · p99 431 ms</td>
+</tr>
+<tr>
+<td style="text-align: left;">Seats held / tickets sold</td>
+<td style="text-align: left;">500 / 411</td>
+</tr>
+<tr>
+<td style="text-align: left;">Lost a seat race (409)</td>
+<td style="text-align: left;">407, the expected outcome when buyers want
+the same seat</td>
+</tr>
+<tr>
+<td style="text-align: left;">Abandoned holds</td>
+<td style="text-align: left;">89, released by the CronJob after 10
+minutes</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Double sales</strong></td>
+<td style="text-align: left;"><strong>0</strong></td>
+</tr>
+</tbody>
+</table>
+<figure><img src="screenshots/08-hpa-scaling.png" alt="Screenshot 08: HPA scaling"><figcaption>Figure 7: The HPA's own events: 2 → 4 Pods at 16:21:59 UTC and → 6 at 16:22:14 UTC, about 30 s and 45 s after the sale started. CPU stayed above the 60 % target while the load ran.</figcaption></figure>
+
+<figure><img src="screenshots/09-grafana-flash-sale.png" alt="Screenshot 09: Grafana during the sale"><figcaption>Figure 8: The dashboard for the sale window (21:44–21:56:30): Arena Night's seats fall from 500 to 0, requests climb to ~110/s on the seat-map route, API Pods go 2 → 6, and 5xx errors stay at 0. The vertical lines are Jenkins deploys: build #1 before the sale and build #2 during it. The "Tickets sold" stat (380) is below the script's exact 411, because Prometheus' <code>increase()</code> can't see bookings a new Pod made before its first scrape.</figcaption></figure>
+
+<h3 id="92-deploying-during-the-sale">9.2 Deploying during the sale</h3>
+<p>During the flash sale, a commit changed the sale banner (a Helm
+value) and added shareable event links. Jenkins found it on its next
+poll and ran the full pipeline while 60 buyers were booking.</p>
+<figure><img src="screenshots/06-jenkins-deploy.png" alt="Screenshot 06: Jenkins deploy"><figcaption>Figure 9: Jenkins build #2, from the Jenkins API: every stage green, 75 s from checkout to verified live. 18/18 tests passed, 0 CRITICAL findings, Helm revision 3, smoke test OK.</figcaption></figure>
+
+<p>The rolling update replaced all 6 API Pods while the sale ran. The
+flash-sale script counted <strong>0 failed requests</strong> across the
+deploy, and the new banner appeared on the site.</p>
+<h3 id="93-a-broken-release-rolled-back-automatically">9.3 A broken
+release, rolled back automatically</h3>
+<p>Commit "Tidy hold endpoint route" renamed the route
+<code>/api/holds</code> to <code>/api/hold</code> by mistake. The unit
+tests call the booking functions directly, not the HTTP routes, so all
+18 still passed. The image scanned clean and Helm deployed it.</p>
+<figure><img src="screenshots/10-rollback.png" alt="Screenshot 10: rollback"><figcaption>Figure 10: Jenkins build #3: the smoke test got <code>POST /api/holds -> 404</code>, Jenkins ran <code>helm rollback</code> to revision 3, and the build is marked FAILURE. <code>helm history</code> shows revision 5 "Rollback to 3", and <code>/version</code> shows build 2 serving again.</figcaption></figure>
+
+<p>The bad commit was then reverted; build #4 deployed the fix (Helm
+revision 6).</p>
+<p>This is the case the smoke test exists for. Unit tests check the
+code; only a test against the deployed system checks that the API the
+browser calls still exists. The broken version was live for about 26
+seconds, between the end of the rollout and the end of the rollback
+(section 11).</p>
+<h3 id="94-database-outage-the-right-alert-and-only-one">9.4 Database
+outage: the right alert, and only one</h3>
+<p>With the app running and buyers trying to book, Postgres was scaled
+to 0
+(<code>kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=0</code>).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Time</th>
+<th style="text-align: left;">What happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">21:24:27</td>
+<td style="text-align: left;">Postgres scaled to 0. The API stayed up
+(<code>/healthz</code> 200) and answered
+<code>500 "something went wrong, please retry"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">21:26:39</td>
+<td style="text-align: left;"><code>TicketRushDatabaseDown</code>
+<strong>active</strong> in Alertmanager (rule: 1 min; the rest is scrape
+and evaluation interval)</td>
+</tr>
+<tr>
+<td style="text-align: left;">21:29:53</td>
+<td style="text-align: left;"><code>TicketRushHoldReleaseFailing</code>
+active too: the CronJob can't run without the database</td>
+</tr>
+<tr>
+<td style="text-align: left;">21:37:00</td>
+<td style="text-align: left;"><code>TicketRushBookingErrors</code>
+reached Alertmanager as <strong>suppressed</strong>: inhibited by
+<code>TicketRushDatabaseDown</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">21:38:45</td>
+<td style="text-align: left;">Postgres scaled back to 1. The first hold
+after recovery (21:38:47) returned 201</td>
+</tr>
+<tr>
+<td style="text-align: left;">21:39:36</td>
+<td style="text-align: left;"><code>TicketRushDatabaseDown</code>
+resolved</td>
+</tr>
+<tr>
+<td style="text-align: left;">21:44:19</td>
+<td style="text-align: left;">All TicketRush alerts resolved</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="screenshots/11-alertmanager-db-down.png" alt="Screenshot 11: Alertmanager"><figcaption>Figure 11: Alertmanager during the outage, with "Inhibited" shown: DatabaseDown and HoldReleaseFailing are active; BookingErrors is in the list only because inhibited alerts are shown.</figcaption></figure>
+
+<figure><img src="screenshots/12-prometheus-alerts-db-down.png" alt="Screenshot 12: Prometheus alerts"><figcaption>Figure 12: The same moment in Prometheus: 3 TicketRush rules firing and SlowBookings pending. Prometheus evaluates rules; Alertmanager decides what reaches people.</figcaption></figure>
+
+<figure><img src="screenshots/13-grafana-db-down.png" alt="Screenshot 13: Grafana during the outage"><figcaption>Figure 13: The dashboard during the outage: Database DOWN, booking success 0 %, p95 3.97 s, and 5xx errors on the hold route. The "Alerts firing" panel wrongly shows 0: a bug, found here and fixed (section 10).</figcaption></figure>
+
+<p><strong>First attempt, and what it taught.</strong> In the first try,
+the 5 simulated buyers failed already at <code>GET /api/events</code>
+(500) and never reached the hold endpoint.
+<code>TicketRushBookingErrors</code> only watches holds and bookings, so
+it had nothing to fire on. That is correct: buyers who can't load the
+event page can't book. The demo was continued with 3 loops of buyers
+retrying <code>POST /api/holds</code>. The alert then went pending and
+arrived suppressed, as designed.</p>
+<p><strong>After recovery.</strong> <code>TicketRushDatabaseDown</code>
+resolved first. <code>TicketRushBookingErrors</code> and
+<code>TicketRushSlowBookings</code> then showed as active for a few
+minutes, until their 2- and 5-minute rate windows no longer contained
+the outage. Inhibition only lasts while the cause is firing. Section 11
+covers this.</p>
+<figure><img src="screenshots/16-db-outage.png" alt="Screenshot 16: outage timeline"><figcaption>Figure 14: The outage run's own log: the alert states in Alertmanager every ~15 s, from the scale-down to all alerts resolved.</figcaption></figure>
+
+<h2 id="10-challenges-and-solutions">10. Challenges and Solutions</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">#</th>
+<th style="text-align: left;">Problem</th>
+<th style="text-align: left;">Cause</th>
+<th style="text-align: left;">Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">The first CI run failed on Trivy: 2
+fixable CRITICAL CVEs</td>
+<td style="text-align: left;">Not in the app: in
+<code>cross-spawn</code> and <code>tar</code> bundled inside npm in the
+<code>node:22-alpine</code> base image</td>
+<td style="text-align: left;">Multi-stage build; npm and corepack
+deleted from the runtime image (the app never uses npm). 0 CRITICAL
+since</td>
+</tr>
+<tr>
+<td style="text-align: left;">2</td>
+<td style="text-align: left;"><code>aquasecurity/trivy-action</code>
+failed in CI</td>
+<td style="text-align: left;">The version tag used in the workflow did
+not exist</td>
+<td style="text-align: left;">Run the scanner image directly:
+<code>docker run aquasec/trivy:0.58.1</code>, the same in CI and
+Jenkins</td>
+</tr>
+<tr>
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">The planned <code>pre-install</code>
+migration hook could not work</td>
+<td style="text-align: left;">A <code>pre-install</code> hook runs
+before any chart object is created, so before Postgres exists. Caught
+while writing the chart</td>
+<td style="text-align: left;">Hook
+<code>post-install,pre-upgrade</code>. <code>migrate.js</code> waits for
+the DB and takes an advisory lock, so parallel runs are safe</td>
+</tr>
+<tr>
+<td style="text-align: left;">4</td>
+<td style="text-align: left;">The plan said
+<code>helm upgrade --atomic</code></td>
+<td style="text-align: left;">Helm 4 calls this option
+<code>--rollback-on-failure</code></td>
+<td style="text-align: left;"><code>--rollback-on-failure</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">5</td>
+<td style="text-align: left;">Starting the project's Jenkins recreated
+Lab 7's Jenkins container</td>
+<td style="text-align: left;">Docker Compose names a project after its
+folder (<code>jenkins</code>), the same as Lab 7's</td>
+<td style="text-align: left;"><code>name: ticketrush</code> in
+<code>jenkins/docker-compose.yml</code>. Lab 7's container was
+recreated, stopped as before, with its 16 builds intact</td>
+</tr>
+<tr>
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">The flash sale loaded only one Pod</td>
+<td style="text-align: left;">Node's <code>fetch</code> keeps
+connections alive, and kube-proxy balances per connection</td>
+<td style="text-align: left;">The load generator uses no keep-alive, and
+the API sends <code>Connection: close</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">7</td>
+<td style="text-align: left;">The HPA sampler logged "replicas 6" from
+the start</td>
+<td style="text-align: left;"><code>awk</code> field numbers shifted by
+one (the TARGETS column has a space), so it printed MAXPODS</td>
+<td style="text-align: left;">Replaced by a correct sampler. The real
+scale-up times come from the HPA's own events. The killed sampler had
+overwritten one caption in <code>08-hpa-scaling.txt</code>; its 2 stray
+lines were removed and the caption restored</td>
+</tr>
+<tr>
+<td style="text-align: left;">8</td>
+<td style="text-align: left;">"Alerts firing" showed 0 during the DB
+outage</td>
+<td style="text-align: left;">The panel queried
+<code>ALERTS{namespace="ticketrush"}</code>, but the rules aggregate
+with <code>max()</code>/<code>sum()</code>, which drops the
+<code>namespace</code> label</td>
+<td style="text-align: left;">Query by the rules' own label
+<code>service="ticketrush"</code>. Checked live during the outage: old
+query 0, new query 3 (Figure 15). Fixed in the chart and deployed by
+Jenkins build #6. The same commit made the 5xx panel show 0 instead of
+"No data"</td>
+</tr>
+<tr>
+<td style="text-align: left;">9</td>
+<td style="text-align: left;">Inside the Jenkins container,
+<code>127.0.0.1</code> is not the kind API server</td>
+<td style="text-align: left;">Different network namespace</td>
+<td style="text-align: left;">Jenkins joins the <code>kind</code>
+network and uses the internal kubeconfig
+(<code>kind get kubeconfig --internal</code>)</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="screenshots/14-alerts-panel-query.png" alt="Screenshot 14: alerts panel query"><figcaption>Figure 15: Challenge 8, measured during the outage: the dashboard's query found 0 firing alerts, the corrected query found 3.</figcaption></figure>
+
+<h2 id="11-conclusion-and-future-scope">11. Conclusion and Future
+Scope</h2>
+<p>TicketRush shows one <code>git push</code> going through tests, an
+image build, a security scan, a zero-downtime deployment to Kubernetes
+and a live smoke test, with no manual step. The running system is then
+watched by monitoring that ships with the app. Each tool earns its place
+through a real need of ticket selling, and each was shown working:</p>
+<ul>
+<li>the HPA absorbed a 60-buyer flash sale with 0 failed requests and 0
+double sales;</li>
+<li>Jenkins deployed in the middle of that sale with 0 failed
+requests;</li>
+<li>a broken release was rolled back automatically;</li>
+<li>a database outage raised exactly one critical root-cause alert, with
+the symptom alert inhibited.</li>
+</ul>
+<p><strong>Limitations, measured in this project:</strong></p>
+<ul>
+<li><strong>The smoke test runs after the rollout.</strong> The broken
+build was live for about 26 s before the rollback finished. A canary
+release (send 10 % of traffic first, then promote) would limit how many
+buyers see a bad version.</li>
+<li><strong>Symptom alerts reappear briefly after recovery</strong>,
+because inhibition ends when the cause resolves, while the symptoms'
+rate windows still contain the outage. A <code>for:</code> on
+resolution, or a short silence after a root-cause incident, would hide
+this.</li>
+<li><strong>Single database replica.</strong> Postgres is the single
+point of failure the outage demo shows.</li>
+<li><strong>The race test proves correctness on one database.</strong>
+It says nothing about scaling the database.</li>
+</ul>
+<p><strong>Future scope:</strong></p>
+<ul>
+<li>A managed cluster (EKS/GKE/AKS), and a managed Postgres with
+replicas and backups.</li>
+<li>An Ingress with TLS instead of a NodePort.</li>
+<li>Canary or blue-green releases (for example with Argo Rollouts),
+promoted automatically on the same booking metrics.</li>
+<li>Alerts to Slack or PagerDuty, with the webhook in a Secret.</li>
+<li>GitOps (Argo CD) instead of Jenkins running
+<code>helm upgrade</code>.</li>
+<li>Jenkins agents instead of building on the controller.</li>
+</ul>
+<h2 id="12-references">12. References</h2>
+<ol type="1">
+<li>Kubernetes documentation: Deployments, HorizontalPodAutoscaler,
+Probes, StatefulSets, CronJobs, PodDisruptionBudgets. <a
+href="https://kubernetes.io/docs/">https://kubernetes.io/docs/</a></li>
+<li>Helm documentation: Charts, Chart Hooks, Chart Tests,
+<code>helm rollback</code>. <a
+href="https://helm.sh/docs/">https://helm.sh/docs/</a></li>
+<li>kind: Kubernetes in Docker; local registry guide. <a
+href="https://kind.sigs.k8s.io/">https://kind.sigs.k8s.io/</a></li>
+<li>Jenkins: Pipeline syntax, Configuration as Code plugin, Job DSL. <a
+href="https://www.jenkins.io/doc/">https://www.jenkins.io/doc/</a></li>
+<li>GitHub Actions documentation: service containers. <a
+href="https://docs.github.com/actions">https://docs.github.com/actions</a></li>
+<li>Prometheus documentation: alerting rules,
+<code>histogram_quantile</code>. <a
+href="https://prometheus.io/docs/">https://prometheus.io/docs/</a></li>
+<li>Alertmanager: grouping, inhibition. <a
+href="https://prometheus.io/docs/alerting/latest/alertmanager/">https://prometheus.io/docs/alerting/latest/alertmanager/</a></li>
+<li>kube-prometheus-stack Helm chart. <a
+href="https://github.com/prometheus-community/helm-charts">https://github.com/prometheus-community/helm-charts</a></li>
+<li>Grafana: dashboard provisioning and annotations API. <a
+href="https://grafana.com/docs/">https://grafana.com/docs/</a></li>
+<li>Trivy vulnerability scanner. <a
+href="https://trivy.dev/">https://trivy.dev/</a></li>
+<li>DevOps Lab 5–8 submissions (Kubernetes, Helm, Jenkins,
+Prometheus/Grafana): reused code and lessons.</li>
+</ol>
+<hr />
+<h2 id="appendix-how-to-run">Appendix: How to Run</h2>
+<p>Needs Docker Desktop (about 6–7 GB of memory), kind, kubectl, Helm 4
+and Node 22.</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>git clone https<span class="op">://</span>github<span class="op">.</span><span class="fu">com</span><span class="op">/</span>Achindra2003<span class="op">/</span>devops-miniproject-ticketrush</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> devops-miniproject-ticketrush</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>npm ci</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>npm run up            <span class="co"># registry, kind cluster, metrics-server, kube-prometheus-stack, first Helm install</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>npm run jenkins<span class="op">:</span>up    <span class="co"># Jenkins (configured as code); from now on every git push deploys</span></span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Demo step</th>
+<th style="text-align: left;">Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Flash sale</td>
+<td
+style="text-align: left;"><code>npm run flash-sale -- --users 60 --seconds 180</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Watch scaling</td>
+<td
+style="text-align: left;"><code>kubectl -n ticketrush get hpa -w</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Release history</td>
+<td
+style="text-align: left;"><code>helm history ticketrush -n ticketrush</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Smoke test by hand</td>
+<td
+style="text-align: left;"><code>helm test ticketrush -n ticketrush --logs</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Database outage</td>
+<td
+style="text-align: left;"><code>kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=0</code>
+(then <code>--replicas=1</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tear down</td>
+<td style="text-align: left;"><code>npm run down</code></td>
+</tr>
+</tbody>
+</table>
+</body></html>

@@ -259,7 +259,7 @@ All four scenarios below were run on the live system. The numbers come from the 
 `npm run flash-sale -- --users 60 --seconds 240` starts 60 concurrent buyers on Arena Night (500 seats). Each buyer browses, holds 1–4 seats, and pays or abandons the hold. The script uses no keep-alive and the API answers `Connection: close`. kube-proxy balances per TCP connection, so this spreads the load across all Pods.
 
 ![Screenshot 07: flash sale](screenshots/07-flash-sale.png)  
-*Figure 6: The flash sale: 49,736 requests in 240 s (207/s), 0 failed, p95 146 ms, 411 tickets sold, 407 lost races (409, expected) and **0 double sales**.*
+*Figure 6: The flash sale: 49,736 requests in 240 s (207/s), 0 failed, p95 146 ms, 411 tickets sold, 407 lost races (409, expected) and 0 double sales.*
 
 | Result | Value |
 | :--- | :--- |
@@ -275,7 +275,7 @@ All four scenarios below were run on the live system. The numbers come from the 
 *Figure 7: The HPA's own events: 2 → 4 Pods at 16:21:59 UTC and → 6 at 16:22:14 UTC, about 30 s and 45 s after the sale started. CPU stayed above the 60 % target while the load ran.*
 
 ![Screenshot 09: Grafana during the sale](screenshots/09-grafana-flash-sale.png)  
-*Figure 8: The dashboard during the sale: bookings per minute spike, seats left fall, and API Pods go 2 → 6. The vertical line is Jenkins build #2 deploying in the middle of the sale.*
+*Figure 8: The dashboard for the sale window (21:44–21:56:30): Arena Night's seats fall from 500 to 0, requests climb to ~110/s on the seat-map route, API Pods go 2 → 6, and 5xx errors stay at 0. The vertical lines are Jenkins deploys: build #1 before the sale and build #2 during it. The "Tickets sold" stat (380) is below the script's exact 411, because Prometheus' `increase()` can't see bookings a new Pod made before its first scrape.*
 
 ### 9.2 Deploying during the sale
 
@@ -332,13 +332,13 @@ With the app running and buyers trying to book, Postgres was scaled to 0 (`kubec
 | # | Problem | Cause | Solution |
 | :--- | :--- | :--- | :--- |
 | 1 | The first CI run failed on Trivy: 2 fixable CRITICAL CVEs | Not in the app: in `cross-spawn` and `tar` bundled inside npm in the `node:22-alpine` base image | Multi-stage build; npm and corepack deleted from the runtime image (the app never uses npm). 0 CRITICAL since |
-| 2 | `aquasecurity/trivy-action` failed: the pinned tag didn't exist | The action's tag naming changed | Run the scanner image directly: `docker run aquasec/trivy:0.58.1`, the same in CI and Jenkins |
-| 3 | First install hung on the migration Job | A `pre-install` hook runs before any chart object, so before Postgres exists | Hook `post-install,pre-upgrade`. `migrate.js` waits for the DB and takes an advisory lock, so parallel runs are safe |
-| 4 | Helm 4 rejected `--atomic` | Renamed in Helm 4 | `--rollback-on-failure` |
+| 2 | `aquasecurity/trivy-action` failed in CI | The version tag used in the workflow did not exist | Run the scanner image directly: `docker run aquasec/trivy:0.58.1`, the same in CI and Jenkins |
+| 3 | The planned `pre-install` migration hook could not work | A `pre-install` hook runs before any chart object is created, so before Postgres exists. Caught while writing the chart | Hook `post-install,pre-upgrade`. `migrate.js` waits for the DB and takes an advisory lock, so parallel runs are safe |
+| 4 | The plan said `helm upgrade --atomic` | Helm 4 calls this option `--rollback-on-failure` | `--rollback-on-failure` |
 | 5 | Starting the project's Jenkins recreated Lab 7's Jenkins container | Docker Compose names a project after its folder (`jenkins`), the same as Lab 7's | `name: ticketrush` in `jenkins/docker-compose.yml`. Lab 7's container was recreated, stopped as before, with its 16 builds intact |
 | 6 | The flash sale loaded only one Pod | Node's `fetch` keeps connections alive, and kube-proxy balances per connection | The load generator uses no keep-alive, and the API sends `Connection: close` |
 | 7 | The HPA sampler logged "replicas 6" from the start | `awk` field numbers shifted by one (the TARGETS column has a space), so it printed MAXPODS | Replaced by a correct sampler. The real scale-up times come from the HPA's own events. The killed sampler had overwritten one caption in `08-hpa-scaling.txt`; its 2 stray lines were removed and the caption restored |
-| 8 | "Alerts firing" showed 0 during the DB outage | The panel queried `ALERTS{namespace="ticketrush"}`, but the rules aggregate with `max()`/`sum()`, which drops the `namespace` label | Query by the rules' own label `service="ticketrush"`. Checked live during the outage: old query 0, new query 3 (Figure 15). Fixed in the chart and deployed by Jenkins |
+| 8 | "Alerts firing" showed 0 during the DB outage | The panel queried `ALERTS{namespace="ticketrush"}`, but the rules aggregate with `max()`/`sum()`, which drops the `namespace` label | Query by the rules' own label `service="ticketrush"`. Checked live during the outage: old query 0, new query 3 (Figure 15). Fixed in the chart and deployed by Jenkins build #6. The same commit made the 5xx panel show 0 instead of "No data" |
 | 9 | Inside the Jenkins container, `127.0.0.1` is not the kind API server | Different network namespace | Jenkins joins the `kind` network and uses the internal kubeconfig (`kind get kubeconfig --internal`) |
 
 ![Screenshot 14: alerts panel query](screenshots/14-alerts-panel-query.png)  

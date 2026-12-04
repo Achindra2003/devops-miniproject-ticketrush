@@ -20,7 +20,7 @@ Have these open:
 | 2 | `npm run flash-sale -- --users 60 --seconds 180` | Grafana: bookings/min jump, CPU rises, **API Pods go 2 → more** (HPA). At the end: **double sales 0** |
 | 3 | During the sale: change the banner in `charts/ticketrush/values.yaml`, commit, push | Jenkins picks it up within 2 min: test → build → scan → push → deploy → smoke test. Grafana shows the deploy marker; the sale script shows no failures; the new banner appears |
 | 4 | Push a commit that breaks booking (e.g. make `/api/holds` throw) | Jenkins: the smoke test fails → `helm rollback`. `helm history ticketrush -n ticketrush` shows the rollback; the site keeps working |
-| 5 | `kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=0` | After ~1 min, `TicketRushDatabaseDown` in Alertmanager; the dashboard shows DB DOWN; booking errors are inhibited. Scale back to 1 and it resolves |
+| 5 | `kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=0`, and keep trying to book in the app | ~2 min later, `TicketRushDatabaseDown` is active in Alertmanager; the dashboard shows Database DOWN. Tick "Inhibited" in Alertmanager: `TicketRushBookingErrors` is there as suppressed (it needs 2 min of failed holds first). Scale back to 1: DatabaseDown resolves within a minute, the symptom alerts a few minutes later (real run: 21:24 → 21:44) |
 
 Useful commands:
 
@@ -68,3 +68,10 @@ kubectl top pods -n ticketrush                          # CPU the HPA sees
 23. *What is inhibition?* While a root-cause alert (DB down) fires, its symptoms (booking errors) are suppressed. One problem, one alert.
 24. *How does the dashboard get into Grafana?* It is a ConfigMap labelled `grafana_dashboard: "1"`, inside the Helm chart. Grafana's sidecar loads it, so it's versioned with the app.
 25. *How would this go to production for real?* A managed cluster (EKS/GKE/AKS), a managed database with backups, an Ingress with TLS, alerts to Slack/PagerDuty, Prometheus with long-term storage, and Jenkins agents instead of building on the controller.
+
+**What the real runs showed (be ready to talk about these)**
+26. *What went wrong while building it?* Trivy failed the first CI run on 2 CRITICAL CVEs inside npm in the base image, so the runtime image dropped npm. Starting this project's Jenkins recreated Lab 7's container (same Compose project name); fixed with `name: ticketrush`. The dashboard's "Alerts firing" panel showed 0 during the outage, because `max()`/`sum()` in the rules drop the `namespace` label; it now counts by `service="ticketrush"`.
+27. *Why did BookingErrors not fire on the first outage try?* The simulated buyers failed already at `GET /api/events` and never reached the hold endpoint, which is all that alert watches. With buyers retrying holds, it went pending and arrived suppressed.
+28. *Why did the symptom alerts show up after the DB came back?* Inhibition only lasts while the cause fires. BookingErrors and SlowBookings use 2- and 5-minute windows that still contained the outage, so they showed for a few minutes. A short silence after a root-cause incident would hide this.
+29. *Weakness of your rollback?* `helm test` runs after the rollout, so the broken build #3 was live for about 26 s. A canary release would limit that to a slice of traffic.
+
