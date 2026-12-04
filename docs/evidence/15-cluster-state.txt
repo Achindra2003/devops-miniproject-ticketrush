@@ -1,0 +1,37 @@
+PS Mini Project> kubectl get nodes
+NAME                       STATUS   ROLES           AGE   VERSION
+ticketrush-control-plane   Ready    control-plane   24h   v1.32.2
+ticketrush-worker          Ready    <none>          24h   v1.32.2
+ticketrush-worker2         Ready    <none>          24h   v1.32.2
+
+PS Mini Project> kubectl -n ticketrush get deploy,statefulset,svc,hpa,pdb,cronjob,pvc
+NAME                             READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/ticketrush-api   4/4     4            4           23h
+
+NAME                                   READY   AGE
+statefulset.apps/ticketrush-postgres   1/1     23h
+
+NAME                          TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)        AGE
+service/ticketrush-api        NodePort    10.96.212.68   <none>        80:30081/TCP   23h
+service/ticketrush-postgres   ClusterIP   10.96.96.141   <none>        5432/TCP       23h
+
+NAME                                                 REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/ticketrush-api   Deployment/ticketrush-api   cpu: 8%/60%   2         6         4          23h
+
+NAME                                        MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/ticketrush-api   1               N/A               3                     23h
+
+NAME                                     SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/ticketrush-release-holds   * * * * *   <none>     False     0        36s             23h
+
+NAME                                               STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-ticketrush-postgres-0   Bound    pvc-4abd4f39-306f-4518-a1ae-4c3c7ca9c1d4   1Gi        RWO            standard       <unset>                 23h
+
+PS Mini Project> helm list -A
+NAME      	NAMESPACE 	REVISION	UPDATED                                	STATUS  	CHART                       	APP VERSION
+kps       	monitoring	1       	2026-12-03 21:33:28.6174003 +0530 IST  	deployed	kube-prometheus-stack-94.4.0	v0.95.2    
+ticketrush	ticketrush	7       	2026-12-04 15:51:33.248545643 +0000 UTC	deployed	ticketrush-1.0.0            	1.0.0      
+
+PS Mini Project> curl -s localhost:8281/version
+{"version":"1.0.0","commit":"10d9ccfea671f42383d1a3fd0571c6076bc850ac","build":"5","builtBy":"jenkins"}
+

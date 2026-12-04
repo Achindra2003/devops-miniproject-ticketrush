@@ -1,0 +1,74 @@
+PS Mini Project> # DB outage drill: alert states from the Alertmanager API every ~15 s (filter service="ticketrush")
+21:24:27 PS> kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=0
+statefulset.apps/ticketrush-postgres scaled
+21:24:36 api=200 alerts: (none)
+21:24:53 api=200 alerts: (none)
+21:25:19 api=200 alerts: (none)
+21:25:35 api=200 alerts: (none)
+21:25:51 api=200 alerts: (none)
+21:26:07 api=200 alerts: (none)
+21:26:23 api=200 alerts: (none)
+21:26:39 api=200 alerts: TicketRushDatabaseDown=active
+21:26:56 api=200 alerts: TicketRushDatabaseDown=active
+21:27:12 api=200 alerts: TicketRushDatabaseDown=active
+21:27:28 api=200 alerts: TicketRushDatabaseDown=active
+21:27:45 api=200 alerts: TicketRushDatabaseDown=active
+21:28:03 api=200 alerts: TicketRushDatabaseDown=active
+21:28:20 api=200 alerts: TicketRushDatabaseDown=active
+21:28:37 api=200 alerts: TicketRushDatabaseDown=active
+21:29:03 api=200 alerts: TicketRushDatabaseDown=active
+21:29:20 api=200 alerts: TicketRushDatabaseDown=active
+21:29:37 api=200 alerts: TicketRushDatabaseDown=active
+21:29:53 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:30:09 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:30:31 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:30:48 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:31:04 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:31:21 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:31:40 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:31:56 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:32:13 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:32:29 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:32:46 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:33:03 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:33:19 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:33:35 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:33:52 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:34:09 api=200 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:34:24 buyers keep trying to hold seats (3 parallel loops of POST /api/holds)
+21:34:24 PS> curl -X POST localhost:8281/api/holds ...  ->  {"error":"internal","message":"something went wrong, please retry"} HTTP 500
+21:34:26 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:34:50 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:35:08 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:35:25 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:35:40 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:35:56 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:36:12 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:36:28 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:36:44 alerts: TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:37:00 alerts: TicketRushBookingErrors=suppressed TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:38:45 PS> kubectl -n ticketrush scale statefulset ticketrush-postgres --replicas=1
+statefulset.apps/ticketrush-postgres scaled
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+21:38:47 PS> curl -X POST localhost:8281/api/holds ...  ->  {"holdId":"1379374c-b33c-4f6c-ad1e-d07b07e59a6b","eventId":1,"seats":["C9"],"expiresAt":"2026-12-04T16:18:48.174Z"} HTTP 201
+21:38:49 alerts: TicketRushBookingErrors=suppressed TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:39:05 alerts: TicketRushBookingErrors=suppressed TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:39:20 alerts: TicketRushBookingErrors=suppressed TicketRushHoldReleaseFailing=active TicketRushDatabaseDown=active
+21:39:36 alerts: TicketRushBookingErrors=active TicketRushHoldReleaseFailing=active
+21:39:52 alerts: TicketRushBookingErrors=active
+21:40:09 alerts: TicketRushBookingErrors=active
+21:40:25 alerts: TicketRushSlowBookings=active TicketRushBookingErrors=active
+21:40:42 alerts: TicketRushSlowBookings=active TicketRushBookingErrors=active
+21:41:06 alerts: TicketRushSlowBookings=active
+21:41:23 alerts: TicketRushSlowBookings=active
+21:41:39 alerts: TicketRushSlowBookings=active
+21:42:02 alerts: TicketRushSlowBookings=active
+21:42:19 alerts: TicketRushSlowBookings=active
+21:42:43 alerts: TicketRushSlowBookings=active
+21:42:59 alerts: TicketRushSlowBookings=active
+21:43:15 alerts: TicketRushSlowBookings=active
+21:43:31 alerts: TicketRushSlowBookings=active
+21:43:47 alerts: TicketRushSlowBookings=active
+21:44:03 alerts: TicketRushSlowBookings=active
+21:44:19 alerts: (none)

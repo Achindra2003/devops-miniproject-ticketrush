@@ -1,0 +1,6 @@
+PS Mini Project> curl -s localhost:9290/api/v1/query --data-urlencode "query=count(ALERTS{namespace='ticketrush', alertstate='firing'}) or vector(0)"
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796400551.017,"0"]}]}}
+
+PS Mini Project> curl -s localhost:9290/api/v1/query --data-urlencode "query=count(ALERTS{service='ticketrush', alertstate='firing'}) or vector(0)"
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796400551.297,"3"]}]}}
+
