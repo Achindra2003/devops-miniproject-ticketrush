@@ -323,7 +323,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "count(ALERTS{namespace=\"__NS__\", alertstate=\"firing\"}) or vector(0)",
+     "expr": "count(ALERTS{service=\"ticketrush\", alertstate=\"firing\"}) or vector(0)",
      "legendFormat": "",
      "datasource": {
       "type": "prometheus",
@@ -550,6 +550,15 @@
      "refId": "A",
      "expr": "sum by (route) (rate(ticketrush_http_requests_total{namespace=\"__NS__\", code=~\"5..\"}[1m]))",
      "legendFormat": "{{route}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    },
+    {
+     "refId": "B",
+     "expr": "sum(rate(ticketrush_http_requests_total{namespace=\"__NS__\", code=~\"5..\"}[1m])) or vector(0)",
+     "legendFormat": "all routes (0 = no errors)",
      "datasource": {
       "type": "prometheus",
       "uid": "prometheus"
